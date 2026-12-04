@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: payo-postgres-18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-payo_dev}
+      POSTGRES_USER: ${POSTGRES_USER:-payo_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_local_dev_only}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - payo_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-payo_app} -d ${POSTGRES_DB:-payo_dev}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  payo_pgdata:

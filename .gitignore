@@ -1,0 +1,30 @@
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+
+# Java / Maven
+backend-api/target/
+backend-api/.mvn/wrapper/maven-wrapper.jar
+*.log
+*.class
+
+# Node / Frontend
+kiosk-web/node_modules/
+kiosk-web/dist/
+kiosk-web/.vite/
+customer-mobile/node_modules/
+customer-mobile/android/
+customer-mobile/ios/
+
+# Python / Face Service
+face-service/.venv/
+face-service/__pycache__/
+*.pyc
+
+# IDE / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
