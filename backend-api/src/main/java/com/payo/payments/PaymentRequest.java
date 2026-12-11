@@ -46,6 +46,9 @@ public class PaymentRequest {
     @Column(name = "candidate_customer_user_id")
     private UUID candidateCustomerUserId;
 
+    @Column(name = "preferred_provider_code", nullable = false, length = 50)
+    private String preferredProviderCode;
+
     @Column(name = "expires_at", nullable = false)
     private Instant expiresAt;
 
@@ -69,6 +72,7 @@ public class PaymentRequest {
             PaymentRequestStatus status,
             VerificationMode verificationMode,
             UUID candidateCustomerUserId,
+            String preferredProviderCode,
             Instant expiresAt,
             Instant createdAt,
             Instant updatedAt
@@ -83,6 +87,7 @@ public class PaymentRequest {
         this.status = status;
         this.verificationMode = verificationMode;
         this.candidateCustomerUserId = candidateCustomerUserId;
+        this.preferredProviderCode = preferredProviderCode;
         this.expiresAt = expiresAt;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
@@ -137,6 +142,10 @@ public class PaymentRequest {
         this.candidateCustomerUserId = customerUserId;
         this.verificationMode = VerificationMode.FACE_ASSISTED;
         this.updatedAt = Instant.now();
+    }
+
+    public String getPreferredProviderCode() {
+        return preferredProviderCode;
     }
 
     public Instant getExpiresAt() {

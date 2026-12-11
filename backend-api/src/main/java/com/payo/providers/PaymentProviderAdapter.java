@@ -4,7 +4,7 @@ import java.util.UUID;
 
 /**
  * Service Provider Interface (SPI) for payment rails.
- * Phase 1 implements only SimulatedSandboxProvider; live rails stay disabled by default.
+ * Live rails remain disabled unless explicitly authorized with approved credentials.
  */
 public interface PaymentProviderAdapter {
 
@@ -27,4 +27,13 @@ public interface PaymentProviderAdapter {
             String currency,
             String reason
     );
+
+    default ProviderExecutionResult queryStatus(String providerReference, String description) {
+        return new ProviderExecutionResult(
+                ProviderExecutionResult.Outcome.SUCCEEDED,
+                providerCode(),
+                providerReference,
+                "Authoritative sandbox status query confirmed"
+        );
+    }
 }

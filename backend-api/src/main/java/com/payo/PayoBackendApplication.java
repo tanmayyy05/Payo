@@ -10,5 +10,6 @@ public class PayoBackendApplication {
 
     public static void main(String[] args) {
         SpringApplication.run(PayoBackendApplication.class, args);
+        System.out.println("Payo Backend Application started successfully.");
     }
 }
