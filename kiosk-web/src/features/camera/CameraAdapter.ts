@@ -20,14 +20,14 @@ export interface CameraStatusSnapshot {
  */
 export interface CameraAdapter {
   readonly name: string;
-  init(): Promise<CameraStatusSnapshot>;
-  captureTestFrame(): Promise<{ capturedAt: string; simulated: boolean }>;
+  init(videoEl?: HTMLVideoElement | null): Promise<CameraStatusSnapshot>;
+  captureTestFrame(): Promise<{ capturedAt: string; simulated: boolean; frameDataUrl?: string }>;
   stop(): Promise<CameraStatusSnapshot>;
   simulateFault?(fault: 'PERMISSION_DENIED' | 'UNPLUGGED' | 'BUSY'): CameraStatusSnapshot;
 }
 
 export class FakeCameraAdapter implements CameraAdapter {
-  readonly name = 'FakeCameraAdapter (Phase 1 Sandbox)';
+  readonly name = 'FakeCameraAdapter (Sandbox)';
   private state: CameraHealthState = 'IDLE';
 
   async init(): Promise<CameraStatusSnapshot> {
@@ -35,17 +35,18 @@ export class FakeCameraAdapter implements CameraAdapter {
     return {
       state: this.state,
       adapterName: this.name,
-      message: 'Simulated camera ready. Face capture is disabled until Phase 3 consent & liveness rules are active; use non-face approval fallback.'
+      message: 'Simulated camera ready. Supports test-frame capture and fault recovery; non-face PIN/app fallback remains available.'
     };
   }
 
-  async captureTestFrame(): Promise<{ capturedAt: string; simulated: boolean }> {
+  async captureTestFrame(): Promise<{ capturedAt: string; simulated: boolean; frameDataUrl?: string }> {
     if (this.state !== 'READY') {
       throw new Error(`Camera unavailable in state ${this.state}. Recover camera or use non-face fallback.`);
     }
     return {
       capturedAt: new Date().toISOString(),
-      simulated: true
+      simulated: true,
+      frameDataUrl: 'SIM_FRAME:SANDBOX_DEMO:FRAME1'
     };
   }
 
@@ -69,6 +70,101 @@ export class FakeCameraAdapter implements CameraAdapter {
       state: this.state,
       adapterName: this.name,
       message: messages[fault]
+    };
+  }
+}
+
+export class WebRtcCameraAdapter implements CameraAdapter {
+  readonly name = 'Browser Webcam (getUserMedia)';
+  private state: CameraHealthState = 'IDLE';
+  private stream: MediaStream | null = null;
+  private videoEl: HTMLVideoElement | null = null;
+
+  async init(videoEl?: HTMLVideoElement | null): Promise<CameraStatusSnapshot> {
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      this.state = 'UNPLUGGED';
+      return {
+        state: this.state,
+        adapterName: this.name,
+        message: 'MediaDevices.getUserMedia is unavailable in this browser/context. Use HTTPS/localhost or non-face fallback.'
+      };
+    }
+
+    try {
+      this.stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+        audio: false
+      });
+      this.videoEl = videoEl ?? null;
+      if (this.videoEl) {
+        this.videoEl.srcObject = this.stream;
+        await this.videoEl.play().catch(() => undefined);
+      }
+      this.state = 'READY';
+      return {
+        state: this.state,
+        adapterName: this.name,
+        message: 'Live webcam preview active. Captures are transient in memory and never retained on disk.'
+      };
+    } catch (err) {
+      const name = err instanceof DOMException ? err.name : '';
+      if (name === 'NotAllowedError' || name === 'SecurityError') {
+        this.state = 'PERMISSION_DENIED';
+      } else if (name === 'NotFoundError' || name === 'OverconstrainedError') {
+        this.state = 'UNPLUGGED';
+      } else if (name === 'NotReadableError' || name === 'AbortError') {
+        this.state = 'BUSY';
+      } else {
+        this.state = 'ERROR';
+      }
+      return {
+        state: this.state,
+        adapterName: this.name,
+        message: `Webcam unavailable (${this.state}). Grant access, reconnect camera, or use non-face fallback.`
+      };
+    }
+  }
+
+  async captureTestFrame(): Promise<{ capturedAt: string; simulated: boolean; frameDataUrl?: string }> {
+    if (this.state !== 'READY' || !this.stream) {
+      throw new Error(`Webcam unavailable in state ${this.state}.`);
+    }
+    const video = this.videoEl;
+    if (!video || video.videoWidth === 0 || video.videoHeight === 0) {
+      throw new Error('Webcam preview has not produced video frames yet.');
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      throw new Error('Unable to acquire 2D canvas context for frame capture.');
+    }
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const frameDataUrl = canvas.toDataURL('image/jpeg', 0.85);
+    return {
+      capturedAt: new Date().toISOString(),
+      simulated: false,
+      frameDataUrl
+    };
+  }
+
+  async stop(): Promise<CameraStatusSnapshot> {
+    if (this.stream) {
+      for (const track of this.stream.getTracks()) {
+        track.stop();
+      }
+      this.stream = null;
+    }
+    if (this.videoEl) {
+      this.videoEl.srcObject = null;
+      this.videoEl = null;
+    }
+    this.state = 'IDLE';
+    return {
+      state: this.state,
+      adapterName: this.name,
+      message: 'Webcam tracks stopped and released.'
     };
   }
 }

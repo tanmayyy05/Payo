@@ -1,10 +1,10 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { FakeCameraAdapter } from '../features/camera/CameraAdapter';
+import { FakeCameraAdapter, WebRtcCameraAdapter } from '../features/camera/CameraAdapter';
 import { AuthPage } from '../pages/AuthPage';
 import { formatMoney } from '../types/payo';
 
-describe('Payo Kiosk Web Phase 1 Unit Tests', () => {
+describe('Payo Kiosk Web Phase 1-3 Unit Tests', () => {
   it('FakeCameraAdapter handles ready, fault simulation, and recovery states', async () => {
     const adapter = new FakeCameraAdapter();
     const ready = await adapter.init();
@@ -19,6 +19,13 @@ describe('Payo Kiosk Web Phase 1 Unit Tests', () => {
 
     const recovered = await adapter.init();
     expect(recovered.state).toBe('READY');
+  });
+
+  it('WebRtcCameraAdapter degrades safely when MediaDevices is unavailable', async () => {
+    const adapter = new WebRtcCameraAdapter();
+    const status = await adapter.init(null);
+    expect(status.state).toBe('UNPLUGGED');
+    await expect(adapter.captureTestFrame()).rejects.toThrow(/Webcam unavailable/);
   });
 
   it('formats minor INR paise values accurately without floating drift', () => {

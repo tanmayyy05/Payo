@@ -3,11 +3,13 @@ import {
   ApprovalMethod,
   AuditEvent,
   AuthResponse,
+  BiometricEnrollmentStatus,
   MerchantProfileResponse,
   PaymentRequestView,
   TransactionView,
   UserRole,
   UserSummary,
+  VerificationOutcomeResponse,
   WalletSummary,
   WebhookDelivery,
   WebhookEndpointView
@@ -204,6 +206,35 @@ export const payoApi = {
     return request(`/api/v1/admin/transactions/${txId}/reconcile`, {
       method: 'POST',
       body: JSON.stringify({ succeeded, reason })
+    }, token);
+  },
+
+  getBiometricStatus(token: string): Promise<BiometricEnrollmentStatus> {
+    return request('/api/v1/biometric/enrollment', {}, token);
+  },
+
+  enrollBiometric(
+    token: string,
+    payload: { consentAccepted: boolean; consentVersion: string; sampleFrames: string[] }
+  ): Promise<BiometricEnrollmentStatus> {
+    return request('/api/v1/biometric/enrollment', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    }, token);
+  },
+
+  revokeBiometric(token: string): Promise<BiometricEnrollmentStatus> {
+    return request('/api/v1/biometric/enrollment', { method: 'DELETE' }, token);
+  },
+
+  verifyPaymentRequestFace(
+    token: string,
+    requestId: string,
+    frames: string[]
+  ): Promise<VerificationOutcomeResponse> {
+    return request(`/api/v1/payment-requests/${requestId}/verification`, {
+      method: 'POST',
+      body: JSON.stringify({ frames })
     }, token);
   }
 };

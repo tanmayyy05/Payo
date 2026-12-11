@@ -18,7 +18,7 @@
     <description>India-first payment platform sandbox MVP backend (Spring Boot 4.1.1 + JUnit 6 + PostgreSQL 18)</description>
 
     <properties>
-        <java.version>25</java.version>
+        <java.version>21</java.version>
         <springdoc.version>3.1.1</springdoc.version>
     </properties>
 

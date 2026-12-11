@@ -27,3 +27,7 @@ payo:
     expiration-seconds: 3600
   seed:
     enabled: false
+  face-service:
+    base-url: http://localhost:8090
+    service-token: test-internal-face-token-2026
+    encryption-secret: test-only-biometric-template-key-32b

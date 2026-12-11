@@ -49,3 +49,7 @@ payo:
     expiration-seconds: ${PAYO_JWT_EXPIRATION_SECONDS:3600}
   seed:
     enabled: ${PAYO_SEED_ENABLED:true}
+  face-service:
+    base-url: ${PAYO_FACE_SERVICE_URL:http://localhost:8090}
+    service-token: ${PAYO_FACE_SERVICE_TOKEN:dev-internal-face-token-2026}
+    encryption-secret: ${PAYO_BIOMETRIC_ENCRYPTION_SECRET:dev-only-biometric-template-key-32b}

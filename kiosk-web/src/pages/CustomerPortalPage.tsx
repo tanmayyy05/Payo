@@ -1,6 +1,13 @@
 import { useEffect, useState } from 'react';
 import { ApiClientError, payoApi } from '../services/api';
-import { ApprovalMethod, formatMoney, PaymentRequestView, TransactionView, WalletSummary } from '../types/payo';
+import {
+  ApprovalMethod,
+  BiometricEnrollmentStatus,
+  formatMoney,
+  PaymentRequestView,
+  TransactionView,
+  WalletSummary
+} from '../types/payo';
 
 interface CustomerPortalPageProps {
   token: string;
@@ -10,6 +17,8 @@ export function CustomerPortalPage({ token }: CustomerPortalPageProps) {
   const [wallet, setWallet] = useState<WalletSummary | null>(null);
   const [pending, setPending] = useState<PaymentRequestView[]>([]);
   const [transactions, setTransactions] = useState<TransactionView[]>([]);
+  const [bioStatus, setBioStatus] = useState<BiometricEnrollmentStatus | null>(null);
+  const [consentAccepted, setConsentAccepted] = useState(false);
   const [pin, setPin] = useState('1234');
   const [approvalMethod, setApprovalMethod] = useState<ApprovalMethod>('PIN_FALLBACK');
   const [error, setError] = useState<string | null>(null);
@@ -17,14 +26,19 @@ export function CustomerPortalPage({ token }: CustomerPortalPageProps) {
 
   async function refreshAll() {
     try {
-      const [w, p, txs] = await Promise.all([
+      const [w, p, txs, bio] = await Promise.all([
         payoApi.getWallet(token),
         payoApi.listPendingRequests(token),
-        payoApi.getCustomerTransactions(token)
+        payoApi.getCustomerTransactions(token),
+        payoApi.getBiometricStatus(token).catch(() => ({
+          enrolled: false,
+          status: 'NOT_ENROLLED' as const
+        }))
       ]);
       setWallet(w);
       setPending(p);
       setTransactions(txs.content);
+      setBioStatus(bio);
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : 'Failed to load customer wallet');
     }
@@ -76,6 +90,39 @@ export function CustomerPortalPage({ token }: CustomerPortalPageProps) {
       await refreshAll();
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : 'Decline failed');
+    }
+  }
+
+  async function handleEnrollFace() {
+    setError(null);
+    setInfo(null);
+    if (!consentAccepted) {
+      setError('Accept explicit biometric consent v1.0-sandbox before enrolling.');
+      return;
+    }
+    try {
+      const res = await payoApi.enrollBiometric(token, {
+        consentAccepted: true,
+        consentVersion: 'v1.0-sandbox',
+        sampleFrames: ['SIM_FRAME:SANDBOX_DEMO:FRAME1', 'SIM_FRAME:SANDBOX_DEMO:FRAME2']
+      });
+      setBioStatus(res);
+      setInfo('Enrolled sandbox face template (no raw video stored). Explicit approval is still required per payment.');
+    } catch (err) {
+      setError(err instanceof ApiClientError ? `${err.code}: ${err.message}` : 'Face enrollment failed');
+    }
+  }
+
+  async function handleRevokeFace() {
+    setError(null);
+    setInfo(null);
+    try {
+      const res = await payoApi.revokeBiometric(token);
+      setBioStatus(res);
+      setConsentAccepted(false);
+      setInfo('Biometric consent revoked and protected template purged.');
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : 'Revocation failed');
     }
   }
 
@@ -150,6 +197,31 @@ export function CustomerPortalPage({ token }: CustomerPortalPageProps) {
       </section>
 
       <section className="card">
+        <h3>Optional Face Pay Consent &amp; Enrollment</h3>
+        <p className="muted small">
+          Status: <strong>{bioStatus?.status ?? 'NOT_ENROLLED'}</strong> · No raw images retained by default; non-face PIN fallback stays active.
+        </p>
+        <label style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+          <input
+            type="checkbox"
+            checked={consentAccepted}
+            onChange={(e) => setConsentAccepted(e.target.checked)}
+          />
+          <span>I give explicit opt-in consent (v1.0-sandbox) for protected face template matching.</span>
+        </label>
+        <div className="row wrap" style={{ marginBottom: 16 }}>
+          <button type="button" className="btn btn-secondary" onClick={() => void handleEnrollFace()}>
+            Consent &amp; Enroll Sandbox Face
+          </button>
+          {bioStatus?.enrolled && (
+            <button type="button" className="btn btn-warn" onClick={() => void handleRevokeFace()}>
+              Revoke &amp; Delete Template
+            </button>
+          )}
+        </div>
+
+        <div className="divider" />
+
         <h3>Transaction History &amp; Receipts</h3>
         {transactions.length === 0 ? (
           <p className="muted">No transactions yet.</p>

@@ -1,5 +1,10 @@
-import { FormEvent, useEffect, useMemo, useState } from 'react';
-import { CameraStatusSnapshot, FakeCameraAdapter } from '../features/camera/CameraAdapter';
+import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  CameraAdapter,
+  CameraStatusSnapshot,
+  FakeCameraAdapter,
+  WebRtcCameraAdapter
+} from '../features/camera/CameraAdapter';
 import { ApiClientError, payoApi } from '../services/api';
 import {
   formatMoney,
@@ -15,12 +20,17 @@ interface MerchantKioskPageProps {
 }
 
 export function MerchantKioskPage({ token }: MerchantKioskPageProps) {
-  const cameraAdapter = useMemo(() => new FakeCameraAdapter(), []);
+  const [adapterMode, setAdapterMode] = useState<'fake' | 'webcam'>('fake');
+  const fakeAdapter = useMemo(() => new FakeCameraAdapter(), []);
+  const webcamAdapter = useMemo(() => new WebRtcCameraAdapter(), []);
+  const cameraAdapter: CameraAdapter = adapterMode === 'webcam' ? webcamAdapter : fakeAdapter;
+  const videoRef = useRef<HTMLVideoElement | null>(null);
   const [cameraStatus, setCameraStatus] = useState<CameraStatusSnapshot>({
     state: 'IDLE',
-    adapterName: cameraAdapter.name,
+    adapterName: fakeAdapter.name,
     message: 'Camera not started.'
   });
+  const [verificationBanner, setVerificationBanner] = useState<string | null>(null);
   const [profile, setProfile] = useState<MerchantProfileResponse | null>(null);
   const [requests, setRequests] = useState<PaymentRequestView[]>([]);
   const [transactions, setTransactions] = useState<TransactionView[]>([]);
@@ -122,7 +132,32 @@ export function MerchantKioskPage({ token }: MerchantKioskPageProps) {
   }
 
   async function startCamera() {
-    setCameraStatus(await cameraAdapter.init());
+    setCameraStatus(await cameraAdapter.init(videoRef.current));
+  }
+
+  async function switchAdapter(next: 'fake' | 'webcam') {
+    await cameraAdapter.stop();
+    setAdapterMode(next);
+    const target = next === 'webcam' ? webcamAdapter : fakeAdapter;
+    setCameraStatus({
+      state: 'IDLE',
+      adapterName: target.name,
+      message: 'Adapter switched. Click Start / Recover Camera to initialize.'
+    });
+  }
+
+  async function handleVerifyFace(requestId: string) {
+    setError(null);
+    setVerificationBanner(null);
+    try {
+      const frame = await cameraAdapter.captureTestFrame();
+      const frames = frame.frameDataUrl ? [frame.frameDataUrl] : ['SIM_FRAME:SANDBOX_DEMO:FRAME1'];
+      const res = await payoApi.verifyPaymentRequestFace(token, requestId, frames);
+      setVerificationBanner(`${res.result} (liveness=${res.livenessResult}): ${res.message}`);
+      await refreshAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Face verification failed; use non-face fallback.');
+    }
   }
 
   async function testCapture() {
@@ -204,9 +239,25 @@ export function MerchantKioskPage({ token }: MerchantKioskPageProps) {
         <div className="camera-box">
           <div className="section-head">
             <h3>Kiosk Camera Adapter ({cameraStatus.state})</h3>
-            <span className="pill">{cameraStatus.adapterName}</span>
+            <select
+              aria-label="Camera Adapter Mode"
+              value={adapterMode}
+              onChange={(e) => void switchAdapter(e.target.value as 'fake' | 'webcam')}
+            >
+              <option value="fake">FakeCameraAdapter (Sandbox Tests)</option>
+              <option value="webcam">Browser Webcam (getUserMedia)</option>
+            </select>
           </div>
+          {adapterMode === 'webcam' && (
+            <video
+              ref={videoRef}
+              muted
+              playsInline
+              style={{ width: '100%', maxHeight: 220, borderRadius: 8, background: '#0f172a', marginBottom: 8 }}
+            />
+          )}
           <p className="muted">{cameraStatus.message}</p>
+          {verificationBanner && <div className="alert alert-success">{verificationBanner}</div>}
           <div className="row wrap">
             <button type="button" className="btn btn-secondary" onClick={() => void startCamera()}>
               Start / Recover Camera
@@ -217,20 +268,24 @@ export function MerchantKioskPage({ token }: MerchantKioskPageProps) {
             <button type="button" className="btn btn-secondary" onClick={() => void cameraAdapter.stop().then(setCameraStatus)}>
               Stop Camera
             </button>
-            <button
-              type="button"
-              className="btn btn-warn"
-              onClick={() => setCameraStatus(cameraAdapter.simulateFault('PERMISSION_DENIED'))}
-            >
-              Simulate Denied
-            </button>
-            <button
-              type="button"
-              className="btn btn-warn"
-              onClick={() => setCameraStatus(cameraAdapter.simulateFault('UNPLUGGED'))}
-            >
-              Simulate Unplugged
-            </button>
+            {adapterMode === 'fake' && (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-warn"
+                  onClick={() => setCameraStatus(fakeAdapter.simulateFault('PERMISSION_DENIED'))}
+                >
+                  Simulate Denied
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-warn"
+                  onClick={() => setCameraStatus(fakeAdapter.simulateFault('UNPLUGGED'))}
+                >
+                  Simulate Unplugged
+                </button>
+              </>
+            )}
           </div>
         </div>
       </section>
@@ -252,9 +307,14 @@ export function MerchantKioskPage({ token }: MerchantKioskPageProps) {
                 <div className="row">
                   <span className={`pill status-${pr.status}`}>{pr.status}</span>
                   {(pr.status === 'CREATED' || pr.status === 'AWAITING_APPROVAL') && (
-                    <button type="button" className="btn btn-secondary" onClick={() => void handleCancel(pr.id)}>
-                      Cancel
-                    </button>
+                    <>
+                      <button type="button" className="btn btn-secondary" onClick={() => void handleVerifyFace(pr.id)}>
+                        Verify Face
+                      </button>
+                      <button type="button" className="btn btn-secondary" onClick={() => void handleCancel(pr.id)}>
+                        Cancel
+                      </button>
+                    </>
                   )}
                 </div>
               </div>

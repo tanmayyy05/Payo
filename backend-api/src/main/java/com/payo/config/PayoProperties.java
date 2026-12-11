@@ -16,6 +16,7 @@ public class PayoProperties {
     private Cors cors = new Cors();
     private Jwt jwt = new Jwt();
     private Seed seed = new Seed();
+    private FaceService faceService = new FaceService();
 
     @PostConstruct
     void validateSafetyGuardrails() {
@@ -25,6 +26,9 @@ public class PayoProperties {
         }
         if (jwt.secret == null || jwt.secret.getBytes().length < 32) {
             throw new IllegalStateException("payo.jwt.secret must be at least 32 bytes for HS256 signing.");
+        }
+        if (faceService.encryptionSecret == null || faceService.encryptionSecret.getBytes().length < 32) {
+            throw new IllegalStateException("payo.face-service.encryption-secret must be at least 32 bytes for AES-256-GCM.");
         }
     }
 
@@ -90,6 +94,44 @@ public class PayoProperties {
 
     public void setSeed(Seed seed) {
         this.seed = seed;
+    }
+
+    public FaceService getFaceService() {
+        return faceService;
+    }
+
+    public void setFaceService(FaceService faceService) {
+        this.faceService = faceService;
+    }
+
+    public static class FaceService {
+        private String baseUrl = "http://localhost:8090";
+        private String serviceToken = "dev-internal-face-token-2026";
+        private String encryptionSecret = "dev-only-biometric-template-key-32b";
+
+        public String getBaseUrl() {
+            return baseUrl;
+        }
+
+        public void setBaseUrl(String baseUrl) {
+            this.baseUrl = baseUrl;
+        }
+
+        public String getServiceToken() {
+            return serviceToken;
+        }
+
+        public void setServiceToken(String serviceToken) {
+            this.serviceToken = serviceToken;
+        }
+
+        public String getEncryptionSecret() {
+            return encryptionSecret;
+        }
+
+        public void setEncryptionSecret(String encryptionSecret) {
+            this.encryptionSecret = encryptionSecret;
+        }
     }
 
     public static class Cors {

@@ -154,6 +154,24 @@ export interface AdminOverviewResponse {
   recentTransactions: TransactionView[];
 }
 
+export interface BiometricEnrollmentStatus {
+  enrolled: boolean;
+  consentVersion?: string | null;
+  status: 'NOT_ENROLLED' | 'ACTIVE' | 'REVOKED';
+  enrolledAt?: string | null;
+  revokedAt?: string | null;
+}
+
+export interface VerificationOutcomeResponse {
+  verificationSessionId: string;
+  paymentRequestId: string;
+  result: 'MATCH' | 'NO_MATCH' | 'LIVENESS_FAILED' | 'UNCERTAIN' | 'SERVICE_UNAVAILABLE';
+  livenessResult: string;
+  modelVersion: string;
+  message: string;
+  paymentRequestStatus: PaymentRequestStatus;
+}
+
 export function formatMoney(amountMinor: number, currency = 'INR'): string {
   return new Intl.NumberFormat('en-IN', {
     style: 'currency',

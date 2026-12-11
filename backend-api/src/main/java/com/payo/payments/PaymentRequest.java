@@ -133,6 +133,12 @@ public class PaymentRequest {
         return candidateCustomerUserId;
     }
 
+    public void bindCandidateCustomer(UUID customerUserId) {
+        this.candidateCustomerUserId = customerUserId;
+        this.verificationMode = VerificationMode.FACE_ASSISTED;
+        this.updatedAt = Instant.now();
+    }
+
     public Instant getExpiresAt() {
         return expiresAt;
     }
