@@ -12,6 +12,8 @@ import com.payo.payments.PaymentDtos;
 import com.payo.payments.PaymentService;
 import com.payo.payments.PaymentTransaction;
 import com.payo.payments.PaymentTransactionRepository;
+import com.payo.payments.ProviderReconciliationRun;
+import com.payo.payments.ReconciliationService;
 import com.payo.users.UserAccount;
 import com.payo.users.UserAccountRepository;
 import com.payo.users.UserStatus;
@@ -46,6 +48,7 @@ public class AdminController {
     private final PaymentTransactionRepository transactionRepository;
     private final LedgerService ledgerService;
     private final PaymentService paymentService;
+    private final ReconciliationService reconciliationService;
     private final AuditService auditService;
     private final PayoProperties properties;
 
@@ -55,6 +58,7 @@ public class AdminController {
             PaymentTransactionRepository transactionRepository,
             LedgerService ledgerService,
             PaymentService paymentService,
+            ReconciliationService reconciliationService,
             AuditService auditService,
             PayoProperties properties
     ) {
@@ -63,6 +67,7 @@ public class AdminController {
         this.transactionRepository = transactionRepository;
         this.ledgerService = ledgerService;
         this.paymentService = paymentService;
+        this.reconciliationService = reconciliationService;
         this.auditService = auditService;
         this.properties = properties;
     }
@@ -166,5 +171,15 @@ public class AdminController {
             @Valid @RequestBody PaymentDtos.ReconcileRequest request
     ) {
         return paymentService.reconcilePending(principal, id, request);
+    }
+
+    @PostMapping("/reconciliation/run")
+    public ProviderReconciliationRun runReconciliation(@AuthenticationPrincipal AuthenticatedUser principal) {
+        return reconciliationService.runReconciliation(principal);
+    }
+
+    @GetMapping("/reconciliation/runs")
+    public List<ProviderReconciliationRun> listReconciliationRuns() {
+        return reconciliationService.listRecentRuns();
     }
 }

@@ -15,6 +15,7 @@ import com.payo.merchants.Merchant;
 import com.payo.merchants.MerchantRepository;
 import com.payo.providers.PaymentProviderAdapter;
 import com.payo.providers.ProviderExecutionResult;
+import com.payo.providers.ProviderRegistry;
 import com.payo.users.UserAccount;
 import com.payo.users.UserAccountRepository;
 import com.payo.users.UserRole;
@@ -35,6 +36,8 @@ import java.util.UUID;
 @Service
 public class PaymentService {
 
+    public static final long FACE_AUTO_APPROVAL_LIMIT_MINOR = 500_000L;
+
     private final PaymentRequestRepository requestRepository;
     private final PaymentApprovalRepository approvalRepository;
     private final PaymentTransactionRepository transactionRepository;
@@ -42,7 +45,7 @@ public class PaymentService {
     private final KioskRepository kioskRepository;
     private final UserAccountRepository userRepository;
     private final LedgerService ledgerService;
-    private final PaymentProviderAdapter providerAdapter;
+    private final ProviderRegistry providerRegistry;
     private final WebhookService webhookService;
     private final AuditService auditService;
     private final PasswordEncoder passwordEncoder;
@@ -56,7 +59,7 @@ public class PaymentService {
             KioskRepository kioskRepository,
             UserAccountRepository userRepository,
             LedgerService ledgerService,
-            PaymentProviderAdapter providerAdapter,
+            ProviderRegistry providerRegistry,
             WebhookService webhookService,
             AuditService auditService,
             PasswordEncoder passwordEncoder,
@@ -69,7 +72,7 @@ public class PaymentService {
         this.kioskRepository = kioskRepository;
         this.userRepository = userRepository;
         this.ledgerService = ledgerService;
-        this.providerAdapter = providerAdapter;
+        this.providerRegistry = providerRegistry;
         this.webhookService = webhookService;
         this.auditService = auditService;
         this.passwordEncoder = passwordEncoder;
@@ -104,6 +107,7 @@ public class PaymentService {
         UUID requestId = UUID.randomUUID();
         String publicId = "PR-" + requestId.toString().substring(0, 8).toUpperCase(Locale.ROOT);
         VerificationMode mode = cmd.verificationMode() != null ? cmd.verificationMode() : VerificationMode.NON_FACE_FALLBACK;
+        PaymentProviderAdapter selectedProvider = providerRegistry.resolve(cmd.providerCode());
 
         PaymentRequest saved = requestRepository.save(new PaymentRequest(
                 requestId,
@@ -116,6 +120,7 @@ public class PaymentService {
                 PaymentRequestStatus.AWAITING_APPROVAL,
                 mode,
                 null,
+                selectedProvider.providerCode(),
                 now.plusSeconds(properties.getPaymentRequestTtlSeconds()),
                 now,
                 now
@@ -325,7 +330,8 @@ public class PaymentService {
         pr.transitionTo(PaymentRequestStatus.PROCESSING);
         requestRepository.save(pr);
 
-        // 6. Execute via provider SPI (SimulatedSandboxProvider in Phase 1)
+        // 6. Execute via selected sandbox provider SPI
+        PaymentProviderAdapter providerAdapter = providerRegistry.resolve(pr.getPreferredProviderCode());
         ProviderExecutionResult providerResult = providerAdapter.executePayment(
                 pr.getId(),
                 customer.getId(),
@@ -438,6 +444,40 @@ public class PaymentService {
         return toTransactionView(succeededTx, merchant);
     }
 
+    @Transactional(noRollbackFor = ApiException.class)
+    public Optional<PaymentDtos.TransactionView> autoApproveAfterFaceMatch(UUID customerUserId, UUID requestId) {
+        PaymentRequest pr = requestRepository.findByIdForUpdate(requestId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "PAYMENT_REQUEST_NOT_FOUND", "Payment request not found"));
+        UserAccount customer = userRepository.findByIdForUpdate(customerUserId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "Matched customer not found"));
+
+        if (customer.getRole() != UserRole.CUSTOMER
+                || !customer.isFaceAutoApprovalEnabled()
+                || !"INR".equals(pr.getCurrency())
+                || pr.getAmountMinor() > FACE_AUTO_APPROVAL_LIMIT_MINOR
+                || !customerUserId.equals(pr.getCandidateCustomerUserId())
+                || pr.getStatus() != PaymentRequestStatus.AWAITING_APPROVAL) {
+            return Optional.empty();
+        }
+
+        AuthenticatedUser principal = new AuthenticatedUser(
+                customer.getId(),
+                customer.getPublicId(),
+                customer.getEmailNormalized(),
+                customer.getRole()
+        );
+        PaymentDtos.TransactionView transaction = approveAndExecute(
+                principal,
+                requestId,
+                "face-auto-" + requestId,
+                new PaymentDtos.ApprovePaymentRequest(ApprovalMethod.FACE_PLUS_APP, null)
+        );
+        auditService.record(customer.getId(), customer.getRole().name(), "FACE_AUTO_APPROVAL_APPLIED",
+                "PAYMENT_REQUEST", pr.getPublicId(), transaction.status().name(),
+                "Face-match payment auto-approved under customer opt-in; transaction status " + transaction.status());
+        return Optional.of(transaction);
+    }
+
     @Transactional
     public PaymentDtos.TransactionView reconcilePending(
             AuthenticatedUser principal,
@@ -526,6 +566,7 @@ public class PaymentService {
                 pr.getDescription(),
                 pr.getStatus(),
                 pr.getVerificationMode(),
+                pr.getPreferredProviderCode(),
                 pr.getExpiresAt(),
                 pr.getCreatedAt(),
                 txId

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { AuthPage } from './pages/AuthPage';
-import { MerchantKioskPage } from './pages/MerchantKioskPage';
-import { CustomerPortalPage } from './pages/CustomerPortalPage';
+import { PayoLogo, ShieldCheckIcon } from './components/Icons';
 import { AdminPortalPage } from './pages/AdminPortalPage';
+import { AuthPage } from './pages/AuthPage';
+import { CustomerPortalPage } from './pages/CustomerPortalPage';
+import { MerchantKioskPage } from './pages/MerchantKioskPage';
 import { payoApi } from './services/api';
 import { AuthResponse, UserSummary } from './types/payo';
 
@@ -42,7 +43,7 @@ export function App() {
   }
 
   if (checking) {
-    return <div className="center-note">Loading Payo Sandbox session...</div>;
+    return <div className="center-note">Restoring Payo Sandbox session...</div>;
   }
 
   if (!token || !user) {
@@ -52,17 +53,27 @@ export function App() {
   return (
     <div className="app-shell">
       <header className="topbar">
-        <div className="row">
-          <strong className="brand">PAYO</strong>
-          <span className="pill pill-warn">SANDBOX MODE · NOT LIVE MONEY</span>
-        </div>
-        <div className="row">
-          <span className="muted small">
-            {user.fullName} ({user.role} · {user.publicId})
-          </span>
-          <button type="button" className="btn btn-secondary" onClick={handleLogout}>
-            Sign Out
-          </button>
+        <div className="topbar-inner">
+          <div className="row">
+            <div className="brand-lockup">
+              <PayoLogo size={30} />
+              <strong className="brand-name">PAYO</strong>
+            </div>
+            <span className="pill pill-warn">
+              <ShieldCheckIcon />
+              SANDBOX MODE · NOT LIVE MONEY
+            </span>
+          </div>
+          <div className="row wrap">
+            <div className="user-chip">
+              <span>{user.fullName}</span>
+              <span className="pill pill-brand">{user.role}</span>
+              <span className="mono small">{user.publicId}</span>
+            </div>
+            <button type="button" className="btn btn-ghost-light" onClick={handleLogout}>
+              Sign Out
+            </button>
+          </div>
         </div>
       </header>
 

@@ -17,6 +17,7 @@ public class PayoProperties {
     private Jwt jwt = new Jwt();
     private Seed seed = new Seed();
     private FaceService faceService = new FaceService();
+    private RateLimit rateLimit = new RateLimit();
 
     @PostConstruct
     void validateSafetyGuardrails() {
@@ -102,6 +103,35 @@ public class PayoProperties {
 
     public void setFaceService(FaceService faceService) {
         this.faceService = faceService;
+    }
+
+    public RateLimit getRateLimit() {
+        return rateLimit;
+    }
+
+    public void setRateLimit(RateLimit rateLimit) {
+        this.rateLimit = rateLimit;
+    }
+
+    public static class RateLimit {
+        private boolean enabled = true;
+        private int maxRequestsPerMinute = 120;
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+
+        public int getMaxRequestsPerMinute() {
+            return maxRequestsPerMinute;
+        }
+
+        public void setMaxRequestsPerMinute(int maxRequestsPerMinute) {
+            this.maxRequestsPerMinute = maxRequestsPerMinute;
+        }
     }
 
     public static class FaceService {

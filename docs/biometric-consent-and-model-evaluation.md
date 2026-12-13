@@ -11,8 +11,8 @@
   4. **Revocation & Deletion**: Calling `DELETE /api/v1/biometric/enrollment` immediately revokes consent, marks the enrollment `REVOKED`, deletes/nullifies the stored template payload, and logs a non-sensitive `audit_events` record.
 
 ## 2. Authorization Boundary & Non-Face Fallback
-- **Face Match != Payment Authorization**: A face match + liveness pass can only transition a `payment_request` from `CREATED` / `VERIFYING` to `AWAITING_APPROVAL` and bind `candidate_customer_user_id`.
-- The customer must still explicitly inspect the canonical `(merchant, amount_minor, currency, expires_at)` and approve in their authenticated app/session (with optional PIN/risk check).
+- **Customer-controlled auto-approval**: Face match alone does not authorize payment. Only after a customer separately opts into face auto-approval may a liveness-passed match automatically approve an INR payment request for **₹5,000 (500,000 paise) or less**. The customer can disable this at any time; revoking biometric enrollment also disables it.
+- Requests above ₹5,000, non-INR requests, and all requests from customers who have not opted in remain in `AWAITING_APPROVAL` for explicit customer approval. Auto-approval uses the same request expiry, customer binding, balance checks, idempotency, provider state machine, ledger, and audit path as an explicit approval.
 - Any uncertain match, failed liveness check, camera permission denial, or hardware disconnect routes cleanly to **non-face fallback** without revealing customer identities to the kiosk.
 
 ## 3. Candidate Face & Liveness Model Evaluation (Python `3.14.6` Compatibility)
@@ -25,7 +25,7 @@
 
 ### Liveness Limitations (Explicitly Documented)
 - Phase 3 sandbox liveness combines frame sanity checks (face bounding-box size/centering, Laplacian sharpness, brightness/contrast bounds, and multi-frame motion/pose delta when multiple frames are supplied).
-- **Known Gap**: Software-only RGB webcam heuristics can be defeated by high-resolution replays or 3D masks. They are treated strictly as **risk reduction** alongside mandatory customer app approval and transaction limits.
+- **Known Gap**: Software-only RGB webcam heuristics can be defeated by high-resolution replays or 3D masks. They are treated strictly as **risk reduction** alongside customer opt-in and the ₹5,000 auto-approval limit; explicit approval remains required when auto-approval is not enabled or the request is outside the limit.
 
 ## 4. Service Isolation Boundary
 - `face-service` (Python + FastAPI + OpenCV) runs as an internal service authenticated by `X-Payo-Service-Token`.

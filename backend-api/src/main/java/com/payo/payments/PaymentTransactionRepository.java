@@ -24,6 +24,8 @@ public interface PaymentTransactionRepository extends JpaRepository<PaymentTrans
 
     List<PaymentTransaction> findAllByOrderByCreatedAtDesc();
 
+    List<PaymentTransaction> findByStatusOrderByCreatedAtAsc(TransactionStatus status);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT t FROM PaymentTransaction t WHERE t.id = :id")
     Optional<PaymentTransaction> findByIdForUpdate(@Param("id") UUID id);

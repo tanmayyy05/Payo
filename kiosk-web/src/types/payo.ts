@@ -54,6 +54,7 @@ export interface PaymentRequestView {
   description: string;
   status: PaymentRequestStatus;
   verificationMode: VerificationMode;
+  preferredProviderCode?: string;
   expiresAt: string;
   createdAt: string;
   transactionId?: string | null;
@@ -160,6 +161,8 @@ export interface BiometricEnrollmentStatus {
   status: 'NOT_ENROLLED' | 'ACTIVE' | 'REVOKED';
   enrolledAt?: string | null;
   revokedAt?: string | null;
+  faceAutoApprovalEnabled: boolean;
+  faceAutoApprovalLimitMinor: number;
 }
 
 export interface VerificationOutcomeResponse {
@@ -170,6 +173,55 @@ export interface VerificationOutcomeResponse {
   modelVersion: string;
   message: string;
   paymentRequestStatus: PaymentRequestStatus;
+  autoApprovalApplied: boolean;
+  transactionStatus?: TransactionView['status'] | null;
+}
+
+export interface Dispute {
+  id: string;
+  referenceCode: string;
+  transactionId: string;
+  reasonCode: string;
+  description: string;
+  amountMinor: number;
+  currency: string;
+  status: string;
+  resolutionNotes?: string | null;
+  createdAt: string;
+}
+
+export interface DisputeMessage {
+  id: string;
+  senderRole: string;
+  message: string;
+  createdAt: string;
+}
+
+export interface DisputeDetail {
+  dispute: Dispute;
+  messages: DisputeMessage[];
+}
+
+export interface KycStatusResponse {
+  currentKycStatus: string;
+  history: Array<{
+    id: string;
+    verificationType: string;
+    maskedReference: string;
+    status: string;
+    providerReference: string;
+    createdAt: string;
+  }>;
+}
+
+export interface ProviderReconciliationRun {
+  id: string;
+  providerCode: string;
+  checkedCount: number;
+  reconciledCount: number;
+  ledgerBalanced: boolean;
+  summary: string;
+  createdAt: string;
 }
 
 export function formatMoney(amountMinor: number, currency = 'INR'): string {

@@ -19,7 +19,8 @@ public final class PaymentDtos {
             @Size(min = 3, max = 3) String currency,
             @NotBlank @Size(min = 2, max = 255) String description,
             UUID kioskId,
-            VerificationMode verificationMode
+            VerificationMode verificationMode,
+            @Size(max = 50) String providerCode
     ) {}
 
     public record ApprovePaymentRequest(
@@ -43,6 +44,7 @@ public final class PaymentDtos {
             String description,
             PaymentRequestStatus status,
             VerificationMode verificationMode,
+            String preferredProviderCode,
             Instant expiresAt,
             Instant createdAt,
             UUID transactionId

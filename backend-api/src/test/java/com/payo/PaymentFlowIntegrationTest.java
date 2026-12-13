@@ -253,6 +253,7 @@ class PaymentFlowIntegrationTest {
                 prEntity.getStatus(),
                 prEntity.getVerificationMode(),
                 prEntity.getCandidateCustomerUserId(),
+                prEntity.getPreferredProviderCode(),
                 Instant.now().minusSeconds(10),
                 prEntity.getCreatedAt(),
                 Instant.now()

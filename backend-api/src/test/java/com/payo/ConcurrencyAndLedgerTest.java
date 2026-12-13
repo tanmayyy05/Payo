@@ -82,11 +82,11 @@ class ConcurrencyAndLedgerTest {
 
         PaymentDtos.PaymentRequestView req1 = paymentService.createPaymentRequest(
                 merchantPrincipal,
-                new PaymentDtos.CreatePaymentRequest(8_000L, "INR", "Order 1", null, VerificationMode.NON_FACE_FALLBACK)
+                new PaymentDtos.CreatePaymentRequest(8_000L, "INR", "Order 1", null, VerificationMode.NON_FACE_FALLBACK, null)
         );
         PaymentDtos.PaymentRequestView req2 = paymentService.createPaymentRequest(
                 merchantPrincipal,
-                new PaymentDtos.CreatePaymentRequest(8_000L, "INR", "Order 2", null, VerificationMode.NON_FACE_FALLBACK)
+                new PaymentDtos.CreatePaymentRequest(8_000L, "INR", "Order 2", null, VerificationMode.NON_FACE_FALLBACK, null)
         );
 
         CountDownLatch ready = new CountDownLatch(2);

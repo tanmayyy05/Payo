@@ -35,6 +35,9 @@ public class UserAccount {
     @Column(name = "pin_hash", length = 255)
     private String pinHash;
 
+    @Column(name = "face_auto_approval_enabled", nullable = false)
+    private boolean faceAutoApprovalEnabled;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
     private UserRole role;
@@ -116,6 +119,15 @@ public class UserAccount {
         return pinHash;
     }
 
+    public boolean isFaceAutoApprovalEnabled() {
+        return faceAutoApprovalEnabled;
+    }
+
+    public void setFaceAutoApprovalEnabled(boolean enabled) {
+        this.faceAutoApprovalEnabled = enabled;
+        this.updatedAt = Instant.now();
+    }
+
     public UserRole getRole() {
         return role;
     }
@@ -135,6 +147,11 @@ public class UserAccount {
 
     public String getKycStatus() {
         return kycStatus;
+    }
+
+    public void setKycStatus(String kycStatus) {
+        this.kycStatus = kycStatus;
+        this.updatedAt = Instant.now();
     }
 
     public Instant getCreatedAt() {

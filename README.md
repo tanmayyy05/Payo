@@ -5,7 +5,7 @@
 
 ## Product Direction & Superseded Documents
 - **Current Target**: **Payo** — an India-first payment platform with customer, merchant, and operations flows, double-entry ledger accounting, provider adapters, and an **optional, opt-in face-based payment flow** (with mandatory non-face fallback).
-- **Superseded Docs**: Older planning notes in `Documentations/Payo.docx` describe a palm-payment flow, MySQL 8, `DECIMAL(19,4)` amounts, and auto-debit on biometric scan. Those conflicting instructions are superseded by the face-payment direction, PostgreSQL 18 + integer minor units (`paise`), and the explicit authorization boundary (`face match != payment authorization`).
+- **Superseded Docs**: Older planning notes in `Documentations/Payo.docx` describe a palm-payment flow, MySQL 8, `DECIMAL(19,4)` amounts, and auto-debit on biometric scan. Those conflicting instructions are superseded by the face-payment direction, PostgreSQL 18 + integer minor units (`paise`), and the customer-controlled authorization boundary: face match alone is not authorization; opt-in auto-approval is limited to INR 5,000.
 
 ## Repository Structure
 - `backend-api/` — Java 25 + Spring Boot 4.1.1 REST API, Flyway migrations, Spring Security (JWT + RBAC), double-entry ledger, payment state machine, simulated provider SPI, refunds, signed webhooks, audit logs.

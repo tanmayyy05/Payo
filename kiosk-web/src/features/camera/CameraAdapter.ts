@@ -26,6 +26,25 @@ export interface CameraAdapter {
   simulateFault?(fault: 'PERMISSION_DENIED' | 'UNPLUGGED' | 'BUSY'): CameraStatusSnapshot;
 }
 
+export async function captureFrameSequence(
+  adapter: CameraAdapter,
+  count = 2,
+  intervalMs = 1200
+): Promise<string[]> {
+  const frames: string[] = [];
+  for (let i = 0; i < count; i += 1) {
+    const frame = await adapter.captureTestFrame();
+    if (!frame.frameDataUrl) {
+      throw new Error('Camera did not provide an image frame.');
+    }
+    frames.push(frame.frameDataUrl);
+    if (i < count - 1) {
+      await new Promise((resolve) => window.setTimeout(resolve, intervalMs));
+    }
+  }
+  return frames;
+}
+
 export class FakeCameraAdapter implements CameraAdapter {
   readonly name = 'FakeCameraAdapter (Sandbox)';
   private state: CameraHealthState = 'IDLE';
@@ -90,6 +109,10 @@ export class WebRtcCameraAdapter implements CameraAdapter {
       };
     }
 
+    if (this.stream) {
+      await this.stop();
+    }
+
     try {
       this.stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
@@ -98,7 +121,8 @@ export class WebRtcCameraAdapter implements CameraAdapter {
       this.videoEl = videoEl ?? null;
       if (this.videoEl) {
         this.videoEl.srcObject = this.stream;
-        await this.videoEl.play().catch(() => undefined);
+        await this.videoEl.play();
+        await this.waitForVideoFrame(this.videoEl);
       }
       this.state = 'READY';
       return {
@@ -117,10 +141,17 @@ export class WebRtcCameraAdapter implements CameraAdapter {
       } else {
         this.state = 'ERROR';
       }
+      this.stream?.getTracks().forEach((track) => track.stop());
+      this.stream = null;
+      if (this.videoEl) {
+        this.videoEl.srcObject = null;
+      }
+      this.videoEl = null;
+      const detail = err instanceof Error ? ` ${err.message}` : '';
       return {
         state: this.state,
         adapterName: this.name,
-        message: `Webcam unavailable (${this.state}). Grant access, reconnect camera, or use non-face fallback.`
+        message: `Webcam unavailable (${this.state}). Grant access, reconnect camera, or use non-face fallback.${detail}`
       };
     }
   }
@@ -131,7 +162,7 @@ export class WebRtcCameraAdapter implements CameraAdapter {
     }
     const video = this.videoEl;
     if (!video || video.videoWidth === 0 || video.videoHeight === 0) {
-      throw new Error('Webcam preview has not produced video frames yet.');
+      throw new Error('Webcam preview has not produced video frames yet. Wait for the preview and try again.');
     }
     const canvas = document.createElement('canvas');
     canvas.width = video.videoWidth;
@@ -166,5 +197,26 @@ export class WebRtcCameraAdapter implements CameraAdapter {
       adapterName: this.name,
       message: 'Webcam tracks stopped and released.'
     };
+  }
+
+  private waitForVideoFrame(video: HTMLVideoElement): Promise<void> {
+    if (video.videoWidth > 0 && video.videoHeight > 0) {
+      return Promise.resolve();
+    }
+    return new Promise((resolve, reject) => {
+      let timeout: number;
+      const onLoaded = () => {
+        window.clearTimeout(timeout);
+        resolve();
+      };
+      timeout = window.setTimeout(() => {
+        video.removeEventListener('loadeddata', onLoaded);
+        reject(new Error('Webcam started but no video frame arrived. Check camera permissions and try again.'));
+      }, 5000);
+      video.addEventListener('loadeddata', onLoaded, { once: true });
+      if (video.videoWidth > 0 && video.videoHeight > 0) {
+        onLoaded();
+      }
+    });
   }
 }

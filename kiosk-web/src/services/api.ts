@@ -4,8 +4,12 @@ import {
   AuditEvent,
   AuthResponse,
   BiometricEnrollmentStatus,
+  Dispute,
+  DisputeDetail,
+  KycStatusResponse,
   MerchantProfileResponse,
   PaymentRequestView,
+  ProviderReconciliationRun,
   TransactionView,
   UserRole,
   UserSummary,
@@ -138,12 +142,16 @@ export const payoApi = {
 
   createPaymentRequest(
     token: string,
-    payload: { amountMinor: number; currency: string; description: string; kioskId?: string }
+    payload: { amountMinor: number; currency: string; description: string; kioskId?: string; providerCode?: string }
   ): Promise<PaymentRequestView> {
     return request('/api/v1/merchant/payment-requests', {
       method: 'POST',
       body: JSON.stringify({ ...payload, verificationMode: 'NON_FACE_FALLBACK' })
     }, token);
+  },
+
+  listProviders(token: string): Promise<string[]> {
+    return request('/api/v1/providers', {}, token);
   },
 
   listMerchantRequests(token: string): Promise<PaymentRequestView[]> {
@@ -227,6 +235,13 @@ export const payoApi = {
     return request('/api/v1/biometric/enrollment', { method: 'DELETE' }, token);
   },
 
+  setFaceAutoApproval(token: string, enabled: boolean): Promise<BiometricEnrollmentStatus> {
+    return request('/api/v1/biometric/auto-approval', {
+      method: 'PUT',
+      body: JSON.stringify({ enabled })
+    }, token);
+  },
+
   verifyPaymentRequestFace(
     token: string,
     requestId: string,
@@ -236,5 +251,60 @@ export const payoApi = {
       method: 'POST',
       body: JSON.stringify({ frames })
     }, token);
+  },
+
+  getKycStatus(token: string): Promise<KycStatusResponse> {
+    return request('/api/v1/kyc/status', {}, token);
+  },
+
+  verifySandboxKyc(
+    token: string,
+    payload: { verificationType: 'AADHAAR_OTP_SANDBOX' | 'PAN_SANDBOX'; documentInput: string; otpCode?: string }
+  ): Promise<KycStatusResponse> {
+    return request('/api/v1/kyc/sandbox-verify', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    }, token);
+  },
+
+  listDisputes(token: string): Promise<Dispute[]> {
+    return request('/api/v1/disputes', {}, token);
+  },
+
+  openDispute(
+    token: string,
+    payload: { transactionId: string; reasonCode: string; description: string }
+  ): Promise<DisputeDetail> {
+    return request('/api/v1/disputes', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    }, token);
+  },
+
+  addDisputeMessage(token: string, disputeId: string, message: string): Promise<DisputeDetail> {
+    return request(`/api/v1/disputes/${disputeId}/messages`, {
+      method: 'POST',
+      body: JSON.stringify({ message })
+    }, token);
+  },
+
+  resolveDispute(
+    token: string,
+    disputeId: string,
+    refundCustomer: boolean,
+    resolutionNotes: string
+  ): Promise<DisputeDetail> {
+    return request(`/api/v1/admin/disputes/${disputeId}/resolve`, {
+      method: 'POST',
+      body: JSON.stringify({ refundCustomer, resolutionNotes })
+    }, token);
+  },
+
+  runReconciliation(token: string): Promise<ProviderReconciliationRun> {
+    return request('/api/v1/admin/reconciliation/run', { method: 'POST' }, token);
+  },
+
+  listReconciliationRuns(token: string): Promise<ProviderReconciliationRun[]> {
+    return request('/api/v1/admin/reconciliation/runs', {}, token);
   }
 };

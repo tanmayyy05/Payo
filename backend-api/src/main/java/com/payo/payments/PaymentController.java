@@ -1,6 +1,7 @@
 package com.payo.payments;
 
 import com.payo.auth.AuthenticatedUser;
+import com.payo.providers.ProviderRegistry;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -22,9 +23,17 @@ import java.util.UUID;
 public class PaymentController {
 
     private final PaymentService paymentService;
+    private final ProviderRegistry providerRegistry;
 
-    public PaymentController(PaymentService paymentService) {
+    public PaymentController(PaymentService paymentService, ProviderRegistry providerRegistry) {
         this.paymentService = paymentService;
+        this.providerRegistry = providerRegistry;
+    }
+
+    @GetMapping("/providers")
+    @PreAuthorize("isAuthenticated()")
+    public List<String> listProviders() {
+        return providerRegistry.listAvailableCodes();
     }
 
     @PostMapping("/merchant/payment-requests")

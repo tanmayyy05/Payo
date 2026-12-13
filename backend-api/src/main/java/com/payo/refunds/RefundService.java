@@ -16,6 +16,7 @@ import com.payo.payments.PaymentTransactionRepository;
 import com.payo.payments.TransactionStatus;
 import com.payo.providers.PaymentProviderAdapter;
 import com.payo.providers.ProviderExecutionResult;
+import com.payo.providers.ProviderRegistry;
 import com.payo.webhooks.WebhookService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -34,7 +35,7 @@ public class RefundService {
     private final PaymentTransactionRepository transactionRepository;
     private final MerchantRepository merchantRepository;
     private final LedgerService ledgerService;
-    private final PaymentProviderAdapter providerAdapter;
+    private final ProviderRegistry providerRegistry;
     private final WebhookService webhookService;
     private final AuditService auditService;
 
@@ -43,7 +44,7 @@ public class RefundService {
             PaymentTransactionRepository transactionRepository,
             MerchantRepository merchantRepository,
             LedgerService ledgerService,
-            PaymentProviderAdapter providerAdapter,
+            ProviderRegistry providerRegistry,
             WebhookService webhookService,
             AuditService auditService
     ) {
@@ -51,7 +52,7 @@ public class RefundService {
         this.transactionRepository = transactionRepository;
         this.merchantRepository = merchantRepository;
         this.ledgerService = ledgerService;
-        this.providerAdapter = providerAdapter;
+        this.providerRegistry = providerRegistry;
         this.webhookService = webhookService;
         this.auditService = auditService;
     }
@@ -97,6 +98,7 @@ public class RefundService {
         }
 
         String reason = (request.reason() == null || request.reason().isBlank()) ? "Merchant refund" : request.reason().trim();
+        PaymentProviderAdapter providerAdapter = providerRegistry.resolve(tx.getProviderCode());
         ProviderExecutionResult providerResult = providerAdapter.executeRefund(
                 tx.getId(),
                 request.amountMinor(),

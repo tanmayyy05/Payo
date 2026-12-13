@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { FakeCameraAdapter, WebRtcCameraAdapter } from '../features/camera/CameraAdapter';
+import { captureFrameSequence, FakeCameraAdapter, WebRtcCameraAdapter } from '../features/camera/CameraAdapter';
 import { AuthPage } from '../pages/AuthPage';
 import { formatMoney } from '../types/payo';
 
@@ -12,6 +12,10 @@ describe('Payo Kiosk Web Phase 1-3 Unit Tests', () => {
 
     const frame = await adapter.captureTestFrame();
     expect(frame.simulated).toBe(true);
+    await expect(captureFrameSequence(adapter, 2, 0)).resolves.toEqual([
+      'SIM_FRAME:SANDBOX_DEMO:FRAME1',
+      'SIM_FRAME:SANDBOX_DEMO:FRAME1'
+    ]);
 
     const denied = adapter.simulateFault('PERMISSION_DENIED');
     expect(denied.state).toBe('PERMISSION_DENIED');

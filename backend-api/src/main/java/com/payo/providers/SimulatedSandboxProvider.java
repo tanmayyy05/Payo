@@ -1,5 +1,6 @@
 package com.payo.providers;
 
+import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Component;
 
 import java.util.Locale;
@@ -11,6 +12,7 @@ import java.util.UUID;
  * PENDING_RECONCILIATION and FAILED provider branches for negative testing.
  */
 @Component
+@Primary
 public class SimulatedSandboxProvider implements PaymentProviderAdapter {
 
     @Override
